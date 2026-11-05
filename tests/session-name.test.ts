@@ -11,6 +11,7 @@ function namedResult(name: string) {
 function setup(options: { currentName?: string; entries?: any[] } = {}) {
 	let command: any;
 	let sessionStart: any;
+	let beforeAgentStart: any;
 	const tools: any[] = [];
 	let currentName = options.currentName;
 	const setSessionName = vi.fn((name: string) => { currentName = name; });
@@ -29,13 +30,15 @@ function setup(options: { currentName?: string; entries?: any[] } = {}) {
 		registerTool: (definition: any) => tools.push(definition),
 		on: (event: string, handler: any) => {
 			if (event === "session_start") sessionStart = handler;
+			if (event === "before_agent_start") beforeAgentStart = handler;
 		},
 		getSessionName: () => currentName,
 		setSessionName,
 		sendMessage,
 	} as any);
 	const run = (params: any, mode = "tui") => tools[0].execute("call-1", params, undefined, undefined, ctx(mode));
-	return { command, sessionStart, tools, ctx, run, setSessionName, sendMessage, notify };
+	const prompt = (messageType = "user", mode = "tui") => beforeAgentStart({ type: "before_agent_start", messageType }, ctx(mode));
+	return { command, sessionStart, prompt, tools, ctx, run, setSessionName, sendMessage, notify };
 }
 
 describe("set_session_name tool", () => {
@@ -135,5 +138,45 @@ describe("suggest-name command", () => {
 
 		expect(h.sendMessage).not.toHaveBeenCalled();
 		expect(h.notify).toHaveBeenCalledWith(expect.stringContaining("interactive"), "warning");
+	});
+});
+
+function userMessage() {
+	return { type: "message", message: { role: "user", content: "hi", timestamp: Date.now() } };
+}
+
+function reminderEntry() {
+	return { type: "custom_message", customType: "session-name-reminder", content: "x", display: false };
+}
+
+describe("unnamed session reminder", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it("does not fire on the first prompt", async () => {
+		const h = setup({ entries: [] });
+		expect(await h.prompt()).toBeUndefined();
+	});
+
+	it("fires once on the second prompt of an unnamed session", async () => {
+		const h = setup({ entries: [userMessage()] });
+		const result = await h.prompt();
+		expect(result.message).toMatchObject({ customType: "session-name-reminder", display: false });
+		expect(result.message.content).toContain("set_session_name");
+	});
+
+	it("does not fire when the session already has a name", async () => {
+		const h = setup({ currentName: "Named", entries: [userMessage()] });
+		expect(await h.prompt()).toBeUndefined();
+	});
+
+	it("does not fire again once a reminder is in the session, including after resume", async () => {
+		const h = setup({ entries: [userMessage(), reminderEntry(), userMessage()] });
+		expect(await h.prompt()).toBeUndefined();
+	});
+
+	it("skips runs started by custom messages and non-TUI sessions", async () => {
+		const h = setup({ entries: [userMessage()] });
+		expect(await h.prompt("custom")).toBeUndefined();
+		expect(await h.prompt("user", "rpc")).toBeUndefined();
 	});
 });

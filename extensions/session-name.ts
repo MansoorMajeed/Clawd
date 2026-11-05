@@ -3,6 +3,7 @@ import { Container, Text } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
 
 const TOOL_NAME = "set_session_name";
+const REMINDER_TYPE = "session-name-reminder";
 
 function cleanName(name: string): string {
 	return name
@@ -70,6 +71,23 @@ export default function (pi: ExtensionAPI) {
 				return new Text(theme.fg("error", text), 0, 0);
 			},
 		});
+	});
+
+	// One-time backstop: on the second user prompt, remind the agent if it still hasn't named the session.
+	pi.on("before_agent_start", async (event, ctx) => {
+		if (ctx.mode !== "tui" || event.messageType !== "user" || pi.getSessionName()) return;
+		const entries = ctx.sessionManager.getBranch();
+		if (entries.some((e) => e.type === "custom_message" && e.customType === REMINDER_TYPE)) return;
+		// The current prompt is not in the branch yet.
+		const earlierPrompts = entries.filter((e) => e.type === "message" && e.message.role === "user").length;
+		if (earlierPrompts < 1) return;
+		return {
+			message: {
+				customType: REMINDER_TYPE,
+				content: `This session has no name yet. Call ${TOOL_NAME} with a short name for the user's task. Do not mention this reminder.`,
+				display: false,
+			},
+		};
 	});
 
 	pi.registerCommand("suggest-name", {
