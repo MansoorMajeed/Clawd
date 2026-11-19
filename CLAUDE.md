@@ -7,7 +7,7 @@ Custom Pi coding agent package — lean system prompt, opinionated workflow. Inc
 ## Structure
 
 - `system-prompt.md` — Clawd workflow prompt, prepended to Pi's assembled system prompt
-- `extensions/` — 17 active Pi extension entrypoints (TypeScript)
+- `extensions/` — 16 active Pi extension entrypoints (TypeScript)
   - `system-prompt.ts` — Loads the tracked workflow prompt without modifying global Pi configuration
   - `permission-guard/` — Default-deny guard for the main session. Scopes file operations to project/read-only/read-write paths, prompts for outside access, and hard-blocks resolved `.git` deletion. Supports `/add-dir`, `/add-dir-read`, `--yolo`, and `.pi/permissions.json` allowlists. It is a safety net, not a security boundary.
   - `read-before-edit.ts` — Requires a successful read or write before native edit; resets after compaction
@@ -23,7 +23,6 @@ Custom Pi coding agent package — lean system prompt, opinionated workflow. Inc
   - `chatgpt-limit-status.ts` — ChatGPT quota and reset status
   - `git-status.ts` — Git branch, worktree state, and time-since-commit status
   - `btw.ts` — Side-channel chat popover for focused Q&A. Its side session uses unguarded shell/file tools and does not pass through the main permission guard.
-  - `notify.ts` — Native desktop notifications (OSC 777) when the agent settles
   - `split-fork.ts` — Fork session into a new pane (zellij, tmux, Herdr, or Ghostty). Auto-detects multiplexer
 - `skills/` — 19 Pi skills (Markdown, one SKILL.md per directory), invoked as `/skill:<name>`
   - **Workflow** (10): research, plan, plan-init, implement-plan, debug, review, ship, save-session, update-docs, address-review. `plan` includes feature/branch setup; `update-docs` includes full-audit mode.

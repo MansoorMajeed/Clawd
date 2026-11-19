@@ -22,7 +22,6 @@ const activeExtensions = [
 	"extensions/footer.ts",
 	"extensions/git-status.ts",
 	"extensions/internet-search.ts",
-	"extensions/notify.ts",
 	"extensions/permission-guard/index.ts",
 	"extensions/read-before-edit.ts",
 	"extensions/review.ts",

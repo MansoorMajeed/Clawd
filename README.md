@@ -19,7 +19,7 @@ This is **not** a sandboxed agent. Pi gives the LLM direct bash access with no b
 ```
 Pi (main agent, Opus)
 ├── Pi's native tools and commands
-├── 17 active extension entrypoints (safety, review, context, displays, utilities)
+├── 16 active extension entrypoints (safety, review, context, displays, utilities)
 └── 19 active skills (/skill:plan, /skill:ship, /skill:debug, etc.)
 ```
 
@@ -66,7 +66,7 @@ Existing extension statuses (including GPT quota, reset time, and git status) re
 
 ## Active extensions
 
-The 17 active entrypoints provide the workflow prompt; permission and read-before-edit guards; DuckDuckGo search; interactive review; context and session analytics; agent-set session names; a `/clear` reminder for Pi's native `/new`; `/btw`; `/split-fork`; desktop notifications; and the custom footer/status displays for GPT quota, git state, session age, and response throughput. Extension commands are `/add-dir`, `/add-dir-read`, `/review`, `/end-review`, `/context`, `/session-breakdown`, `/suggest-name`, `/clear`, `/btw`, and `/split-fork`.
+The 16 active entrypoints provide the workflow prompt; permission and read-before-edit guards; DuckDuckGo search; interactive review; context and session analytics; agent-set session names; a `/clear` reminder for Pi's native `/new`; `/btw`; `/split-fork`; and the custom footer/status displays for GPT quota, git state, session age, and response throughput. Extension commands are `/add-dir`, `/add-dir-read`, `/review`, `/end-review`, `/context`, `/session-breakdown`, `/suggest-name`, `/clear`, `/btw`, and `/split-fork`.
 
 ### Discussing plans in the browser
 
