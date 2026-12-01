@@ -30,6 +30,72 @@ function setupExtension() {
 	return { exec, handler, notify, ctx };
 }
 
+describe("split-fork Rex support", () => {
+	let originalArgv1: string | undefined;
+
+	beforeEach(() => {
+		originalArgv1 = process.argv[1];
+		process.argv[1] = "/definitely/missing/pi-script";
+		vi.stubEnv("REX_SESSION", "session:abc");
+		vi.stubEnv("REX_BLOCK", "block:def");
+		vi.stubEnv("HERDR_ENV", "");
+		vi.stubEnv("ZELLIJ_SESSION_NAME", "");
+		vi.stubEnv("TMUX", "");
+	});
+
+	afterEach(() => {
+		if (originalArgv1 === undefined) {
+			delete process.argv[1];
+		} else {
+			process.argv[1] = originalArgv1;
+		}
+		vi.unstubAllEnvs();
+	});
+
+	it("splits beside the calling Rex block and launches the forked Pi command", async () => {
+		const { exec, handler, notify, ctx } = setupExtension();
+		exec.mockResolvedValueOnce({ code: 0, stdout: "", stderr: "" });
+
+		await handler("review this", ctx);
+
+		expect(exec).toHaveBeenCalledWith("rex", [
+			"split",
+			"-s",
+			"session:abc",
+			"-b",
+			"block:def",
+			"--split=right",
+			"-c",
+			"/tmp/project with spaces",
+			"--",
+			"sh",
+			"-c",
+			"'pi' '--' 'review this'",
+		]);
+		expect(notify).toHaveBeenCalledWith("Opened a new rex split (no persisted session to fork).", "warning");
+	});
+
+	it("reports rex errors", async () => {
+		const { exec, handler, notify, ctx } = setupExtension();
+		exec.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "block not found\n" });
+
+		await handler("", ctx);
+
+		expect(notify).toHaveBeenCalledWith("Failed to launch rex split: block not found", "error");
+	});
+
+	it("prefers a multiplexer running inside Rex", async () => {
+		vi.stubEnv("HERDR_ENV", "1");
+		const { exec, handler, ctx } = setupExtension();
+		exec.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "stop" });
+
+		await handler("", ctx);
+
+		expect(exec).toHaveBeenCalledTimes(1);
+		expect(exec.mock.calls[0][0]).toBe("herdr");
+	});
+});
+
 describe("split-fork Herdr support", () => {
 	let originalArgv1: string | undefined;
 
@@ -37,6 +103,8 @@ describe("split-fork Herdr support", () => {
 		originalArgv1 = process.argv[1];
 		process.argv[1] = "/definitely/missing/pi-script";
 		vi.stubEnv("HERDR_ENV", "1");
+		vi.stubEnv("REX_SESSION", "");
+		vi.stubEnv("REX_BLOCK", "");
 		vi.stubEnv("ZELLIJ_SESSION_NAME", "");
 		vi.stubEnv("TMUX", "");
 	});

@@ -23,7 +23,7 @@ Custom Pi coding agent package — lean system prompt, opinionated workflow. Inc
   - `chatgpt-limit-status.ts` — ChatGPT quota and reset status
   - `git-status.ts` — Git branch, worktree state, and time-since-commit status
   - `btw.ts` — Side-channel chat popover for focused Q&A. Its side session uses unguarded shell/file tools and does not pass through the main permission guard.
-  - `split-fork.ts` — Fork session into a new pane (zellij, tmux, Herdr, or Ghostty). Auto-detects multiplexer
+  - `split-fork.ts` — Fork session into a new pane (zellij, tmux, Herdr, Rex, or Ghostty). Auto-detects multiplexer
 - `skills/` — 19 Pi skills (Markdown, one SKILL.md per directory), invoked as `/skill:<name>`
   - **Workflow** (10): research, plan, plan-init, implement-plan, debug, review, ship, save-session, update-docs, address-review. `plan` includes feature/branch setup; `update-docs` includes full-audit mode.
   - **Safety**: irreversible-action-checklist (5-gate verification for destructive actions)
@@ -56,4 +56,4 @@ This is a base package — environment-specific tools (MCP bridges, admin integr
 
 ## Acknowledgments
 
-Extensions (multi-edit, review, context, session-breakdown, control, btw, loop, notify, prompt-editor) and skills (librarian, summarize, mermaid) from [Armin Ronacher's agent-stuff](https://github.com/mitsuhiko/agent-stuff). This attribution includes source now removed or preserved in the experimental archive. The `split-fork` extension is adapted from mitsuhiko's Ghostty-only version to also support zellij, tmux, and Herdr.
+Extensions (multi-edit, review, context, session-breakdown, control, btw, loop, notify, prompt-editor) and skills (librarian, summarize, mermaid) from [Armin Ronacher's agent-stuff](https://github.com/mitsuhiko/agent-stuff). This attribution includes source now removed or preserved in the experimental archive. The `split-fork` extension is adapted from mitsuhiko's Ghostty-only version to also support zellij, tmux, Herdr, and Rex.

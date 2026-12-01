@@ -1,11 +1,12 @@
 /**
  * Split-Fork Extension — Fork session into a new pane
  *
- * Detects the current multiplexer (zellij, tmux, Herdr, Ghostty) and opens a
+ * Detects the current multiplexer (zellij, tmux, Herdr, Rex, Ghostty) and opens a
  * new pane/split with a forked Pi session. Adapted from mitsuhiko/agent-stuff
- * with zellij, tmux, and Herdr support added.
+ * with zellij, tmux, Herdr, and Rex support added.
  *
- * Priority: zellij > tmux > Herdr > Ghostty (AppleScript, macOS only)
+ * Priority: zellij > tmux > Herdr > Rex > Ghostty (AppleScript, macOS only).
+ * Rex comes after the others because they can run inside a Rex pane and inherit its env.
  */
 
 import { SessionManager, type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
@@ -14,12 +15,13 @@ import * as path from "node:path";
 import { randomUUID } from "node:crypto";
 import { execSync } from "node:child_process";
 
-type Multiplexer = "zellij" | "tmux" | "herdr" | "ghostty" | null;
+type Multiplexer = "zellij" | "tmux" | "herdr" | "rex" | "ghostty" | null;
 
 function detectMultiplexer(): Multiplexer {
 	if (process.env.ZELLIJ_SESSION_NAME) return "zellij";
 	if (process.env.TMUX) return "tmux";
 	if (process.env.HERDR_ENV === "1") return "herdr";
+	if (process.env.REX_SESSION && process.env.REX_BLOCK) return "rex";
 	if (process.platform === "darwin") return "ghostty";
 	return null;
 }
@@ -174,6 +176,27 @@ async function splitHerdr(pi: ExtensionAPI, cwd: string, command: string): Promi
 	return { ok: true };
 }
 
+async function splitRex(pi: ExtensionAPI, cwd: string, command: string): Promise<{ ok: boolean; error?: string }> {
+	const result = await pi.exec("rex", [
+		"split",
+		"-s",
+		process.env.REX_SESSION!,
+		"-b",
+		process.env.REX_BLOCK!,
+		"--split=right",
+		"-c",
+		cwd,
+		"--",
+		"sh",
+		"-c",
+		command,
+	]);
+	if (result.code !== 0) {
+		return { ok: false, error: result.stderr?.trim() || result.stdout?.trim() || "rex split error" };
+	}
+	return { ok: true };
+}
+
 async function splitGhostty(pi: ExtensionAPI, cwd: string, startupInput: string): Promise<{ ok: boolean; error?: string }> {
 	const result = await pi.exec("osascript", ["-e", GHOSTTY_SPLIT_SCRIPT, "--", cwd, startupInput]);
 	if (result.code !== 0) {
@@ -184,11 +207,11 @@ async function splitGhostty(pi: ExtensionAPI, cwd: string, startupInput: string)
 
 export default function (pi: ExtensionAPI): void {
 	pi.registerCommand("split-fork", {
-		description: "Fork this session into a new pane (zellij/tmux/Herdr/Ghostty). Usage: /split-fork [optional prompt]",
+		description: "Fork this session into a new pane (zellij/tmux/Herdr/Rex/Ghostty). Usage: /split-fork [optional prompt]",
 		handler: async (args, ctx) => {
 			const mux = detectMultiplexer();
 			if (!mux) {
-				ctx.ui.notify("/split-fork requires zellij, tmux, Herdr, or macOS Ghostty.", "warning");
+				ctx.ui.notify("/split-fork requires zellij, tmux, Herdr, Rex, or macOS Ghostty.", "warning");
 				return;
 			}
 
@@ -205,6 +228,8 @@ export default function (pi: ExtensionAPI): void {
 				result = await splitTmux(ctx.cwd, command);
 			} else if (mux === "herdr") {
 				result = await splitHerdr(pi, ctx.cwd, command);
+			} else if (mux === "rex") {
+				result = await splitRex(pi, ctx.cwd, command);
 			} else {
 				result = await splitGhostty(pi, ctx.cwd, `${command}\n`);
 			}
