@@ -4,6 +4,10 @@ import { Type } from "@sinclair/typebox";
 
 const TOOL_NAME = "set_session_name";
 const REMINDER_TYPE = "session-name-reminder";
+const CHECK_TYPE = "session-name-check";
+const MAX_REMINDERS = 2;
+// Ask once, at this user prompt, whether the agent-set name still fits.
+const CHECK_AT_PROMPT = 4;
 
 function cleanName(name: string): string {
 	return name
@@ -73,18 +77,32 @@ export default function (pi: ExtensionAPI) {
 		});
 	});
 
-	// One-time backstop: on the second user prompt, remind the agent if it still hasn't named the session.
+	// Hidden nudges: name the session from the first prompt, then check the name once the work has settled.
 	pi.on("before_agent_start", async (event, ctx) => {
-		if (ctx.mode !== "tui" || event.messageType !== "user" || pi.getSessionName()) return;
+		if (ctx.mode !== "tui" || event.messageType !== "user") return;
 		const entries = ctx.sessionManager.getBranch();
-		if (entries.some((e) => e.type === "custom_message" && e.customType === REMINDER_TYPE)) return;
+		const count = (type: string) => entries.filter((e) => e.type === "custom_message" && e.customType === type).length;
+		const name = pi.getSessionName();
+
+		if (!name) {
+			if (count(REMINDER_TYPE) >= MAX_REMINDERS) return;
+			return {
+				message: {
+					customType: REMINDER_TYPE,
+					content: `This session has no name yet. If the user's message names a real task, call ${TOOL_NAME} with a short name for it as part of this turn. Skip greetings and vague openers. Do not mention this reminder.`,
+					display: false,
+				},
+			};
+		}
+
+		if (name !== lastToolName(entries) || count(CHECK_TYPE) > 0) return;
 		// The current prompt is not in the branch yet.
 		const earlierPrompts = entries.filter((e) => e.type === "message" && e.message.role === "user").length;
-		if (earlierPrompts < 1) return;
+		if (earlierPrompts < CHECK_AT_PROMPT - 1) return;
 		return {
 			message: {
-				customType: REMINDER_TYPE,
-				content: `This session has no name yet. Call ${TOOL_NAME} with a short name for the user's task. Do not mention this reminder.`,
+				customType: CHECK_TYPE,
+				content: `This session is named "${name}". If that no longer describes the work, call ${TOOL_NAME} with a better name. Otherwise do nothing. Do not mention this check.`,
 				display: false,
 			},
 		};
