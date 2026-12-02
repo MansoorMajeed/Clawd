@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import registerSessionName from "../extensions/session-name";
 
 function namedResult(name: string) {
@@ -16,6 +16,7 @@ function setup(options: { currentName?: string; entries?: any[] } = {}) {
 	let currentName = options.currentName;
 	const setSessionName = vi.fn((name: string) => { currentName = name; });
 	const sendMessage = vi.fn();
+	const exec = vi.fn(async () => ({ code: 0, stdout: "", stderr: "" }));
 	const notify = vi.fn();
 	const ctx = (mode = "tui") => ({
 		mode,
@@ -35,10 +36,11 @@ function setup(options: { currentName?: string; entries?: any[] } = {}) {
 		getSessionName: () => currentName,
 		setSessionName,
 		sendMessage,
+		exec,
 	} as any);
 	const run = (params: any, mode = "tui") => tools[0].execute("call-1", params, undefined, undefined, ctx(mode));
 	const prompt = (messageType = "user", mode = "tui") => beforeAgentStart({ type: "before_agent_start", messageType }, ctx(mode));
-	return { command, sessionStart, prompt, tools, ctx, run, setSessionName, sendMessage, notify };
+	return { command, sessionStart, prompt, tools, ctx, run, setSessionName, sendMessage, exec, notify };
 }
 
 describe("set_session_name tool", () => {
@@ -152,16 +154,22 @@ function reminderEntry() {
 describe("unnamed session reminder", () => {
 	beforeEach(() => vi.clearAllMocks());
 
-	it("does not fire on the first prompt", async () => {
+	it("fires on the first prompt of an unnamed session", async () => {
 		const h = setup({ entries: [] });
-		expect(await h.prompt()).toBeUndefined();
-	});
-
-	it("fires once on the second prompt of an unnamed session", async () => {
-		const h = setup({ entries: [userMessage()] });
 		const result = await h.prompt();
 		expect(result.message).toMatchObject({ customType: "session-name-reminder", display: false });
 		expect(result.message.content).toContain("set_session_name");
+	});
+
+	it("fires a second time if the session is still unnamed", async () => {
+		const h = setup({ entries: [userMessage(), reminderEntry()] });
+		const result = await h.prompt();
+		expect(result.message).toMatchObject({ customType: "session-name-reminder" });
+	});
+
+	it("stops after two reminders, including after resume", async () => {
+		const h = setup({ entries: [userMessage(), reminderEntry(), userMessage(), reminderEntry(), userMessage()] });
+		expect(await h.prompt()).toBeUndefined();
 	});
 
 	it("does not fire when the session already has a name", async () => {
@@ -169,14 +177,97 @@ describe("unnamed session reminder", () => {
 		expect(await h.prompt()).toBeUndefined();
 	});
 
-	it("does not fire again once a reminder is in the session, including after resume", async () => {
-		const h = setup({ entries: [userMessage(), reminderEntry(), userMessage()] });
+	it("skips runs started by custom messages and non-TUI sessions", async () => {
+		const h = setup({ entries: [] });
+		expect(await h.prompt("custom")).toBeUndefined();
+		expect(await h.prompt("user", "rpc")).toBeUndefined();
+	});
+});
+
+function checkEntry() {
+	return { type: "custom_message", customType: "session-name-check", content: "x", display: false };
+}
+
+describe("session name check", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	const named = (prompts: number, extra: any[] = []) => [
+		userMessage(),
+		namedResult("Agent Name"),
+		...Array.from({ length: prompts - 1 }, userMessage),
+		...extra,
+	];
+
+	it("asks once at the fourth prompt whether the agent-set name still fits", async () => {
+		const h = setup({ currentName: "Agent Name", entries: named(3) });
+		const result = await h.prompt();
+		expect(result.message).toMatchObject({ customType: "session-name-check", display: false });
+		expect(result.message.content).toContain("Agent Name");
+	});
+
+	it("waits until the fourth prompt", async () => {
+		const h = setup({ currentName: "Agent Name", entries: named(2) });
 		expect(await h.prompt()).toBeUndefined();
 	});
 
-	it("skips runs started by custom messages and non-TUI sessions", async () => {
-		const h = setup({ entries: [userMessage()] });
-		expect(await h.prompt("custom")).toBeUndefined();
-		expect(await h.prompt("user", "rpc")).toBeUndefined();
+	it("does not ask again once the check is in the session", async () => {
+		const h = setup({ currentName: "Agent Name", entries: named(3, [checkEntry(), userMessage()]) });
+		expect(await h.prompt()).toBeUndefined();
+	});
+
+	it("skips names the user set", async () => {
+		const h = setup({ currentName: "My Name", entries: named(3) });
+		expect(await h.prompt()).toBeUndefined();
+	});
+});
+
+describe("Rex session label", () => {
+	const saved = process.env.REX_SESSION;
+	beforeEach(() => vi.clearAllMocks());
+	afterEach(() => {
+		if (saved === undefined) delete process.env.REX_SESSION;
+		else process.env.REX_SESSION = saved;
+	});
+
+	it("renames the Rex session with a lowercase hyphenated label", async () => {
+		process.env.REX_SESSION = "session:abc";
+		const h = setup();
+		await h.sessionStart({}, h.ctx());
+
+		await h.run({ name: "Rex Session Naming for Pi!" });
+
+		expect(h.exec).toHaveBeenCalledWith("rex", ["session", "rename", "session:abc", "rex-session-naming-for-pi"], expect.anything());
+	});
+
+	it("does nothing outside Rex", async () => {
+		delete process.env.REX_SESSION;
+		const h = setup();
+		await h.sessionStart({}, h.ctx());
+
+		await h.run({ name: "Some Name" });
+
+		expect(h.exec).not.toHaveBeenCalled();
+	});
+
+	it("does not rename Rex when the tool refuses", async () => {
+		process.env.REX_SESSION = "session:abc";
+		const h = setup({ currentName: "My Name" });
+		await h.sessionStart({}, h.ctx());
+
+		await h.run({ name: "Agent Name" });
+
+		expect(h.exec).not.toHaveBeenCalled();
+	});
+
+	it("still names the Pi session when rex fails", async () => {
+		process.env.REX_SESSION = "session:abc";
+		const h = setup();
+		h.exec.mockRejectedValueOnce(new Error("no rex"));
+		await h.sessionStart({}, h.ctx());
+
+		const result = await h.run({ name: "Some Name" });
+
+		expect(result.isError).toBeFalsy();
+		expect(h.setSessionName).toHaveBeenCalledWith("Some Name");
 	});
 });
