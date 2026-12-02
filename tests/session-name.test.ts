@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import registerSessionName from "../extensions/session-name";
 
 function namedResult(name: string) {
@@ -218,5 +218,56 @@ describe("session name check", () => {
 	it("skips names the user set", async () => {
 		const h = setup({ currentName: "My Name", entries: named(3) });
 		expect(await h.prompt()).toBeUndefined();
+	});
+});
+
+describe("Rex session label", () => {
+	const saved = process.env.REX_SESSION;
+	beforeEach(() => vi.clearAllMocks());
+	afterEach(() => {
+		if (saved === undefined) delete process.env.REX_SESSION;
+		else process.env.REX_SESSION = saved;
+	});
+
+	it("renames the Rex session with a lowercase hyphenated label", async () => {
+		process.env.REX_SESSION = "session:abc";
+		const h = setup();
+		await h.sessionStart({}, h.ctx());
+
+		await h.run({ name: "Rex Session Naming for Pi!" });
+
+		expect(h.exec).toHaveBeenCalledWith("rex", ["session", "rename", "session:abc", "rex-session-naming-for-pi"], expect.anything());
+	});
+
+	it("does nothing outside Rex", async () => {
+		delete process.env.REX_SESSION;
+		const h = setup();
+		await h.sessionStart({}, h.ctx());
+
+		await h.run({ name: "Some Name" });
+
+		expect(h.exec).not.toHaveBeenCalled();
+	});
+
+	it("does not rename Rex when the tool refuses", async () => {
+		process.env.REX_SESSION = "session:abc";
+		const h = setup({ currentName: "My Name" });
+		await h.sessionStart({}, h.ctx());
+
+		await h.run({ name: "Agent Name" });
+
+		expect(h.exec).not.toHaveBeenCalled();
+	});
+
+	it("still names the Pi session when rex fails", async () => {
+		process.env.REX_SESSION = "session:abc";
+		const h = setup();
+		h.exec.mockRejectedValueOnce(new Error("no rex"));
+		await h.sessionStart({}, h.ctx());
+
+		const result = await h.run({ name: "Some Name" });
+
+		expect(result.isError).toBeFalsy();
+		expect(h.setSessionName).toHaveBeenCalledWith("Some Name");
 	});
 });

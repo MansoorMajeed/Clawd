@@ -29,6 +29,11 @@ function lastToolName(entries: SessionEntry[]): string | undefined {
 	return undefined;
 }
 
+// Rex wants short lowercase labels joined by hyphens.
+function rexLabel(name: string): string {
+	return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
 function failure(text: string) {
 	return { content: [{ type: "text" as const, text }], details: {}, isError: true };
 }
@@ -64,6 +69,12 @@ export default function (pi: ExtensionAPI) {
 				}
 
 				pi.setSessionName(name);
+				const rexSession = process.env.REX_SESSION;
+				const label = rexLabel(name);
+				if (rexSession && label) {
+					// Best effort: a missing rex or unreachable server must not fail the tool.
+					pi.exec("rex", ["session", "rename", rexSession, label], { timeout: 5000 }).catch(() => {});
+				}
 				return { content: [{ type: "text" as const, text: `Session named: ${name}` }], details: { name } };
 			},
 			renderCall(args, theme) {
