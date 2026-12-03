@@ -327,4 +327,15 @@ rm -rf "$RUN" && mkdir -p "$RUN"`;
 			},
 		);
 	});
+
+	it("reports the TUI permission prompt as blocked on permission", async () => {
+		await withHarness({ mode: "tui" }, async ({ root, runner, custom }) => {
+			const outside = join(root, "outside.txt");
+			await runner.emitToolCall(toolCall("read", { path: outside }));
+
+			expect(custom).toHaveBeenCalledWith(expect.any(Function), {
+				blocked: { kind: "permission", message: `Read permission required: read ${outside}` },
+			});
+		});
+	});
 });

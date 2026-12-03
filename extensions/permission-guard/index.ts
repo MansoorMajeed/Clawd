@@ -292,7 +292,7 @@ async function promptPermissionScope(
 		}
 
 		return new ScopeSelector();
-	});
+	}, { blocked: { kind: "permission", message: title } });
 }
 
 async function promptSelectedPermissionPath(
