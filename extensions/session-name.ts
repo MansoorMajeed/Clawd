@@ -69,11 +69,12 @@ export default function (pi: ExtensionAPI) {
 				}
 
 				pi.setSessionName(name);
-				const rexSession = process.env.REX_SESSION;
+				// Rex resolves a block ID to the session that holds it now, even after the tab moves.
+				const rexBlock = process.env.REX_BLOCK;
 				const label = rexLabel(name);
-				if (rexSession && label) {
+				if (rexBlock && label) {
 					// Best effort: a missing rex or unreachable server must not fail the tool.
-					pi.exec("rex", ["session", "rename", rexSession, label], { timeout: 5000 }).catch(() => {});
+					pi.exec("rex", ["session", "rename", rexBlock, label], { timeout: 5000 }).catch(() => {});
 				}
 				return { content: [{ type: "text" as const, text: `Session named: ${name}` }], details: { name } };
 			},

@@ -36,7 +36,7 @@ describe("split-fork Rex support", () => {
 	beforeEach(() => {
 		originalArgv1 = process.argv[1];
 		process.argv[1] = "/definitely/missing/pi-script";
-		vi.stubEnv("REX_SESSION", "session:abc");
+		vi.stubEnv("REX_SESSION", "");
 		vi.stubEnv("REX_BLOCK", "block:def");
 		vi.stubEnv("HERDR_ENV", "");
 		vi.stubEnv("ZELLIJ_SESSION_NAME", "");
@@ -60,8 +60,6 @@ describe("split-fork Rex support", () => {
 
 		expect(exec).toHaveBeenCalledWith("rex", [
 			"split",
-			"-s",
-			"session:abc",
 			"-b",
 			"block:def",
 			"--split=right",

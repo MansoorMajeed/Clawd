@@ -222,25 +222,25 @@ describe("session name check", () => {
 });
 
 describe("Rex session label", () => {
-	const saved = process.env.REX_SESSION;
+	const saved = process.env.REX_BLOCK;
 	beforeEach(() => vi.clearAllMocks());
 	afterEach(() => {
-		if (saved === undefined) delete process.env.REX_SESSION;
-		else process.env.REX_SESSION = saved;
+		if (saved === undefined) delete process.env.REX_BLOCK;
+		else process.env.REX_BLOCK = saved;
 	});
 
 	it("renames the Rex session with a lowercase hyphenated label", async () => {
-		process.env.REX_SESSION = "session:abc";
+		process.env.REX_BLOCK = "block:abc";
 		const h = setup();
 		await h.sessionStart({}, h.ctx());
 
 		await h.run({ name: "Rex Session Naming for Pi!" });
 
-		expect(h.exec).toHaveBeenCalledWith("rex", ["session", "rename", "session:abc", "rex-session-naming-for-pi"], expect.anything());
+		expect(h.exec).toHaveBeenCalledWith("rex", ["session", "rename", "block:abc", "rex-session-naming-for-pi"], expect.anything());
 	});
 
 	it("does nothing outside Rex", async () => {
-		delete process.env.REX_SESSION;
+		delete process.env.REX_BLOCK;
 		const h = setup();
 		await h.sessionStart({}, h.ctx());
 
@@ -250,7 +250,7 @@ describe("Rex session label", () => {
 	});
 
 	it("does not rename Rex when the tool refuses", async () => {
-		process.env.REX_SESSION = "session:abc";
+		process.env.REX_BLOCK = "block:abc";
 		const h = setup({ currentName: "My Name" });
 		await h.sessionStart({}, h.ctx());
 
@@ -260,7 +260,7 @@ describe("Rex session label", () => {
 	});
 
 	it("still names the Pi session when rex fails", async () => {
-		process.env.REX_SESSION = "session:abc";
+		process.env.REX_BLOCK = "block:abc";
 		const h = setup();
 		h.exec.mockRejectedValueOnce(new Error("no rex"));
 		await h.sessionStart({}, h.ctx());

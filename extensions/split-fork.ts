@@ -21,7 +21,7 @@ function detectMultiplexer(): Multiplexer {
 	if (process.env.ZELLIJ_SESSION_NAME) return "zellij";
 	if (process.env.TMUX) return "tmux";
 	if (process.env.HERDR_ENV === "1") return "herdr";
-	if (process.env.REX_SESSION && process.env.REX_BLOCK) return "rex";
+	if (process.env.REX_BLOCK) return "rex";
 	if (process.platform === "darwin") return "ghostty";
 	return null;
 }
@@ -179,8 +179,6 @@ async function splitHerdr(pi: ExtensionAPI, cwd: string, command: string): Promi
 async function splitRex(pi: ExtensionAPI, cwd: string, command: string): Promise<{ ok: boolean; error?: string }> {
 	const result = await pi.exec("rex", [
 		"split",
-		"-s",
-		process.env.REX_SESSION!,
 		"-b",
 		process.env.REX_BLOCK!,
 		"--split=right",
